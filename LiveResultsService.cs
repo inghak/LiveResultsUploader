@@ -18,7 +18,8 @@ namespace OBergen.LiveResults
     {
         private Client? _supabase;
         private IConfiguration _config;
-        private string _competitionDate;
+        private string _competitionDate = string.Empty;
+        private string _metadataPath;
         private string _resultsJsonPath;
         private int _watchInterval;
         private FileSystemWatcher? _fileWatcher;
@@ -32,9 +33,9 @@ namespace OBergen.LiveResults
                 .AddJsonFile("appsettings.json", optional: false)
                 .Build();
 
-            _competitionDate = _config["Supabase:CompetitionDate"] ?? DateTime.Now.ToString("yyyy-MM-dd");
-            _resultsJsonPath = _config["EmitSystem:ResultsJsonPath"] ?? "results.json";
-            _watchInterval = int.Parse(_config["EmitSystem:WatchInterval"] ?? "60000");
+            _metadataPath = _config["EmitExport:MetadataPath"] ?? "metadata.json";
+            _resultsJsonPath = _config["EmitExport:ResultsPath"] ?? "results.json";
+            _watchInterval = int.Parse(_config["EmitExport:IntervalSeconds"] ?? "60") * 1000;
         }
 
         /// <summary>
@@ -61,7 +62,67 @@ namespace OBergen.LiveResults
             _supabase = new Client(url, serviceRoleKey, options);
             await _supabase.InitializeAsync();
 
-            Console.WriteLine($"✅ Tilkoblet Supabase for {_competitionDate}");
+            Console.WriteLine($"✅ Tilkoblet Supabase: {_competitionDate}");
+        }
+
+        /// <summary>
+        /// Last opp konkurransemetadata fra metadata.json til live_competitions
+        /// </summary>
+        public async Task UploadMetadataAsync()
+        {
+            if (_supabase == null)
+                throw new InvalidOperationException("Supabase ikke initialisert. Kall InitializeAsync() først.");
+
+            if (!File.Exists(_metadataPath))
+            {
+                Console.WriteLine($"⚠️ Finner ikke {_metadataPath}");
+                return;
+            }
+
+            try
+            {
+                var json = await File.ReadAllTextAsync(_metadataPath);
+                var metadata = JsonConvert.DeserializeObject<EmitMetadata>(json);
+
+                if (metadata == null)
+                {
+                    Console.WriteLine("⚠️ Kunne ikke lese metadata.json");
+                    return;
+                }
+
+                if (string.IsNullOrEmpty(metadata.Date))
+                {
+                    Console.WriteLine("⚠️ metadata.json mangler 'date'-felt");
+                    return;
+                }
+
+                _competitionDate = metadata.Date;
+
+                var competition = new LiveCompetition
+                {
+                    CompetitionDate = _competitionDate,
+                    Name = metadata.Name,
+                    Date = metadata.Date,
+                    Location = metadata.Location,
+                    Organizer = metadata.Organizer,
+                    EventType = metadata.EventType,
+                    TerrainType = metadata.TerrainType,
+                    Courses = metadata.Courses ?? new List<Course>(),
+                    Status = "live"
+                };
+
+                var response = await _supabase
+                    .From<LiveCompetition>()
+                    .OnConflict("competition_date")
+                    .Upsert(competition);
+
+                if (response.Models.Count > 0)
+                    Console.WriteLine($"✅ Metadata: {competition.Name} ({_competitionDate})");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"❌ Feil ved upload av metadata: {ex.Message}");
+            }
         }
 
         /// <summary>
@@ -88,7 +149,7 @@ namespace OBergen.LiveResults
                     var uploaded = response.Models[0];
                     Console.WriteLine(
                         $"✅ {uploaded.FirstName} {uploaded.LastName} ({uploaded.Class}) - " +
-                        $"{(uploaded.TimeSeconds.HasValue ? FormatTime(uploaded.TimeSeconds.Value) : uploaded.Status)}"
+                        $"{(!string.IsNullOrEmpty(uploaded.Time) ? uploaded.Time : uploaded.Status)}"
                     );
                     return uploaded;
                 }
@@ -118,6 +179,7 @@ namespace OBergen.LiveResults
             {
                 var response = await _supabase
                     .From<LiveResult>()
+                    .OnConflict("competition_date,eCard")
                     .Upsert(liveResults);
 
                 successCount = response.Models.Count;
@@ -132,10 +194,12 @@ namespace OBergen.LiveResults
         }
 
         /// <summary>
-        /// Last opp alle resultater fra results.json
+        /// Last opp metadata og alle resultater
         /// </summary>
         public async Task UploadAllResultsAsync()
         {
+            await UploadMetadataAsync();
+
             if (!File.Exists(_resultsJsonPath))
             {
                 Console.WriteLine($"⚠️ Finner ikke {_resultsJsonPath}");
@@ -168,7 +232,7 @@ namespace OBergen.LiveResults
         /// </summary>
         public async Task StartWatchingResultsFileAsync()
         {
-            Console.WriteLine($"👀 Overvåker {_resultsJsonPath}...");
+            Console.WriteLine($"👀 Overvåker {_metadataPath} og {_resultsJsonPath}...");
             Console.WriteLine($"🔄 Sjekker hver {_watchInterval / 1000} sekund");
 
             // Initial upload
@@ -178,14 +242,14 @@ namespace OBergen.LiveResults
             var timer = new System.Timers.Timer(_watchInterval);
             timer.Elapsed += async (sender, e) =>
             {
-                if (File.Exists(_resultsJsonPath))
+                var metadataChanged = File.Exists(_metadataPath) && File.GetLastWriteTime(_metadataPath) > _lastProcessedTime;
+                var resultsChanged = File.Exists(_resultsJsonPath) && File.GetLastWriteTime(_resultsJsonPath) > _lastProcessedTime;
+
+                if (metadataChanged || resultsChanged)
                 {
-                    var lastModified = File.GetLastWriteTime(_resultsJsonPath);
-                    if (lastModified > _lastProcessedTime)
-                    {
-                        Console.WriteLine($"🔔 Fil oppdatert: {lastModified:HH:mm:ss}");
-                        await UploadAllResultsAsync();
-                    }
+                    var trigger = metadataChanged ? Path.GetFileName(_metadataPath) : Path.GetFileName(_resultsJsonPath);
+                    Console.WriteLine($"🔔 Fil oppdatert: {trigger} ({DateTime.Now:HH:mm:ss})");
+                    await UploadAllResultsAsync();
                 }
             };
             timer.Start();
@@ -201,14 +265,15 @@ namespace OBergen.LiveResults
         {
             return new LiveResult
             {
+                Id = emit.Id,
                 CompetitionDate = _competitionDate,
-                Ecard = emit.Ecard,
-                Ecard2 = emit.Ecard2,
+                Ecard = emit.ECard,
+                Ecard2 = emit.ECard2,
                 FirstName = emit.FirstName,
                 LastName = emit.LastName,
                 Class = emit.Class,
                 Course = emit.Course,
-                TimeSeconds = emit.TimeSeconds,
+                Time = emit.Time,
                 Status = emit.Status,
                 StatusMessage = emit.StatusMessage,
                 Points = emit.Points,
@@ -216,25 +281,13 @@ namespace OBergen.LiveResults
                 TeamName = emit.TeamName,
                 SplitTimes = emit.SplitTimes?.Select(st => new SplitTime
                 {
-                    ControlCode = st.ControlCode,
-                    PunchTime = st.PunchTime,
-                    SplitSeconds = st.SplitSeconds,
-                    CumulativeSeconds = st.CumulativeSeconds,
-                    Position = st.Position,
-                    Behind = st.Behind
+                    Number = st.Number,
+                    Code = st.Code,
+                    Splittime = st.Splittime,
+                    Totaltime = st.Totaltime
                 }).ToList(),
                 FinishedAt = DateTime.UtcNow
             };
-        }
-
-        /// <summary>
-        /// Formater tid som MM:SS
-        /// </summary>
-        private string FormatTime(int seconds)
-        {
-            var minutes = seconds / 60;
-            var secs = seconds % 60;
-            return $"{minutes}:{secs:D2}";
         }
     }
 }

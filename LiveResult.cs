@@ -13,7 +13,7 @@ namespace OBergen.LiveResults
     [Table("live_results")]
     public class LiveResult : BaseModel
     {
-        [PrimaryKey("id", false)]
+        [PrimaryKey("id", true)]
         [JsonProperty("id")]
         public string Id { get; set; } = string.Empty;
 
@@ -21,25 +21,33 @@ namespace OBergen.LiveResults
         [JsonProperty("competition_date")]
         public string CompetitionDate { get; set; } = string.Empty;
 
-        [Column("runner_id")]
-        [JsonProperty("runner_id")]
-        public string? RunnerId { get; set; }
-
-        [Column("ecard")]
-        [JsonProperty("ecard")]
+        [Column("eCard")]
+        [JsonProperty("eCard")]
         public string Ecard { get; set; } = string.Empty;
 
-        [Column("ecard2")]
-        [JsonProperty("ecard2")]
-        public string? Ecard2 { get; set; }
+        [Column("eCard2")]
+        [JsonProperty("eCard2")]
+        public string Ecard2 { get; set; } = string.Empty;
 
-        [Column("first_name")]
-        [JsonProperty("first_name")]
+        [Column("firstName")]
+        [JsonProperty("firstName")]
         public string FirstName { get; set; } = string.Empty;
 
-        [Column("last_name")]
-        [JsonProperty("last_name")]
+        [Column("lastName")]
+        [JsonProperty("lastName")]
         public string LastName { get; set; } = string.Empty;
+
+        [Column("time")]
+        [JsonProperty("time")]
+        public string Time { get; set; } = string.Empty;
+
+        [Column("status")]
+        [JsonProperty("status")]
+        public string Status { get; set; } = "A";
+
+        [Column("statusMessage")]
+        [JsonProperty("statusMessage")]
+        public string StatusMessage { get; set; } = string.Empty;
 
         [Column("class")]
         [JsonProperty("class")]
@@ -47,34 +55,22 @@ namespace OBergen.LiveResults
 
         [Column("course")]
         [JsonProperty("course")]
-        public string? Course { get; set; }
-
-        [Column("time_seconds")]
-        [JsonProperty("time_seconds")]
-        public int? TimeSeconds { get; set; }
-
-        [Column("status")]
-        [JsonProperty("status")]
-        public string Status { get; set; } = "OK";
-
-        [Column("status_message")]
-        [JsonProperty("status_message")]
-        public string? StatusMessage { get; set; }
+        public string Course { get; set; } = string.Empty;
 
         [Column("points")]
         [JsonProperty("points")]
-        public int Points { get; set; }
+        public string Points { get; set; } = "0";
 
-        [Column("team_id")]
-        [JsonProperty("team_id")]
-        public string? TeamId { get; set; }
+        [Column("teamId")]
+        [JsonProperty("teamId")]
+        public string TeamId { get; set; } = string.Empty;
 
-        [Column("team_name")]
-        [JsonProperty("team_name")]
-        public string? TeamName { get; set; }
+        [Column("teamName")]
+        [JsonProperty("teamName")]
+        public string TeamName { get; set; } = string.Empty;
 
-        [Column("split_times")]
-        [JsonProperty("split_times")]
+        [Column("splitTimes")]
+        [JsonProperty("splitTimes")]
         public List<SplitTime>? SplitTimes { get; set; }
 
         [Column("finished_at")]
@@ -82,12 +78,12 @@ namespace OBergen.LiveResults
         public DateTime FinishedAt { get; set; } = DateTime.UtcNow;
 
         [Column("created_at")]
-        [JsonProperty("created_at")]
-        public DateTime CreatedAt { get; set; }
+        [JsonProperty("created_at", NullValueHandling = NullValueHandling.Ignore)]
+        public DateTime? CreatedAt { get; set; }
 
         [Column("updated_at")]
-        [JsonProperty("updated_at")]
-        public DateTime UpdatedAt { get; set; }
+        [JsonProperty("updated_at", NullValueHandling = NullValueHandling.Ignore)]
+        public DateTime? UpdatedAt { get; set; }
     }
 
     /// <summary>
@@ -95,22 +91,16 @@ namespace OBergen.LiveResults
     /// </summary>
     public class SplitTime
     {
-        [JsonProperty("controlCode")]
-        public string ControlCode { get; set; } = string.Empty;
+        [JsonProperty("number")]
+        public int Number { get; set; }
 
-        [JsonProperty("punchTime")]
-        public string PunchTime { get; set; } = string.Empty;
+        [JsonProperty("code")]
+        public string Code { get; set; } = string.Empty;
 
-        [JsonProperty("splitSeconds")]
-        public int SplitSeconds { get; set; }
+        [JsonProperty("splittime")]
+        public int Splittime { get; set; }
 
-        [JsonProperty("cumulativeSeconds")]
-        public int CumulativeSeconds { get; set; }
-
-        [JsonProperty("position")]
-        public int Position { get; set; }
-
-        [JsonProperty("behind")]
-        public int Behind { get; set; }
+        [JsonProperty("totaltime")]
+        public int Totaltime { get; set; }
     }
 }

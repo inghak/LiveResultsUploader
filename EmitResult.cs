@@ -10,14 +10,14 @@ namespace OBergen.LiveResults
     /// </summary>
     public class EmitResult
     {
-        [JsonProperty("place")]
-        public int Place { get; set; }
+        [JsonProperty("id")]
+        public string Id { get; set; } = string.Empty;
 
-        [JsonProperty("ecard")]
-        public string Ecard { get; set; } = string.Empty;
+        [JsonProperty("eCard")]
+        public string ECard { get; set; } = string.Empty;
 
-        [JsonProperty("ecard2")]
-        public string? Ecard2 { get; set; }
+        [JsonProperty("eCard2")]
+        public string ECard2 { get; set; } = string.Empty;
 
         [JsonProperty("firstName")]
         public string FirstName { get; set; } = string.Empty;
@@ -25,29 +25,29 @@ namespace OBergen.LiveResults
         [JsonProperty("lastName")]
         public string LastName { get; set; } = string.Empty;
 
+        [JsonProperty("time")]
+        public string Time { get; set; } = string.Empty;
+
+        [JsonProperty("status")]
+        public string Status { get; set; } = "A";
+
+        [JsonProperty("statusMessage")]
+        public string StatusMessage { get; set; } = string.Empty;
+
         [JsonProperty("class")]
         public string Class { get; set; } = string.Empty;
 
         [JsonProperty("course")]
         public string Course { get; set; } = string.Empty;
 
-        [JsonProperty("timeSeconds")]
-        public int? TimeSeconds { get; set; }
-
-        [JsonProperty("status")]
-        public string Status { get; set; } = "OK";
-
-        [JsonProperty("statusMessage")]
-        public string? StatusMessage { get; set; }
-
         [JsonProperty("points")]
-        public int Points { get; set; }
+        public string Points { get; set; } = "0";
 
         [JsonProperty("teamId")]
-        public string? TeamId { get; set; }
+        public string TeamId { get; set; } = string.Empty;
 
         [JsonProperty("teamName")]
-        public string? TeamName { get; set; }
+        public string TeamName { get; set; } = string.Empty;
 
         [JsonProperty("splitTimes")]
         public List<EmitSplitTime>? SplitTimes { get; set; }
@@ -55,22 +55,16 @@ namespace OBergen.LiveResults
 
     public class EmitSplitTime
     {
-        [JsonProperty("controlCode")]
-        public string ControlCode { get; set; } = string.Empty;
+        [JsonProperty("number")]
+        public int Number { get; set; }
 
-        [JsonProperty("punchTime")]
-        public string PunchTime { get; set; } = string.Empty;
+        [JsonProperty("code")]
+        public string Code { get; set; } = string.Empty;
 
-        [JsonProperty("splitSeconds")]
-        public int SplitSeconds { get; set; }
+        [JsonProperty("splittime")]
+        public int Splittime { get; set; }
 
-        [JsonProperty("cumulativeSeconds")]
-        public int CumulativeSeconds { get; set; }
-
-        [JsonProperty("position")]
-        public int Position { get; set; }
-
-        [JsonProperty("behind")]
-        public int Behind { get; set; }
+        [JsonProperty("totaltime")]
+        public int Totaltime { get; set; }
     }
 }
